@@ -1,0 +1,64 @@
+name: Drive to Zoho
+
+on:
+  workflow_dispatch:
+    inputs:
+      drive_folder:
+        description: "Google Drive folder ID (several: separate with commas)"
+        required: true
+      zoho_folder:
+        description: "Zoho WorkDrive folder ID (several: same order, commas)"
+        required: false
+        default: ""
+      grant_code:
+        description: "Zoho grant code (new one each run; leave empty for a dry run)"
+        required: false
+        default: ""
+      dry_run:
+        description: "Dry run: only list what would be copied"
+        type: choice
+        options: ["true", "false"]
+        default: "true"
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: pip install requests openpyxl google-auth
+
+      - name: Hide the grant code in the log
+        if: ${{ inputs.grant_code != '' }}
+        run: echo "::add-mask::${{ inputs.grant_code }}"
+
+      - name: Copy
+        env:
+          GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
+          GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
+          GOOGLE_OAUTH_REFRESH_TOKEN: ${{ secrets.GOOGLE_OAUTH_REFRESH_TOKEN }}
+          ZOHO_CLIENT_ID: ${{ secrets.ZOHO_CLIENT_ID }}
+          ZOHO_CLIENT_SECRET: ${{ secrets.ZOHO_CLIENT_SECRET }}
+          ZOHO_GRANT_CODE: ${{ inputs.grant_code }}
+          DRIVE_FOLDER: ${{ inputs.drive_folder }}
+          ZOHO_FOLDER: ${{ inputs.zoho_folder }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: >
+          python scripts/drive_to_zoho.py
+          --drive-folder "$DRIVE_FOLDER"
+          --zoho-folder "$ZOHO_FOLDER"
+          --dry-run "$DRY_RUN"
+
+      - name: Save the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: copy_report
+          path: copy_report.csv
+          if-no-files-found: ignore
