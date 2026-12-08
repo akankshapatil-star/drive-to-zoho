@@ -164,6 +164,15 @@ def notebook_to_py(path, name):
     return base + ".py"
 
 
+def excel_title(t):
+    """A Google tab name as close as an Excel tab allows (Akanksha, 8 Dec 2026: Zoho showed 07_12_2026 for
+    07/12/2026): the characters Excel refuses become look-alikes, and the full length is kept."""
+    for a, b in (("/", "\u2044"), ("\\", "\u29f5"), ("*", "\u2217"), ("?", "\uff1f"), (":", "\ua789"),
+                 ("[", "\uff3b"), ("]", "\uff3d")):
+        t = t.replace(a, b)
+    return t.strip("'") or "Sheet"
+
+
 def plain_workbook(path, google_values):
     """A workbook of the values alone, one tab per Google tab, for files the reader cannot open."""
     import re as _re
@@ -171,7 +180,7 @@ def plain_workbook(path, google_values):
     wb.remove(wb.active)
     bad = _re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
     for title, rows in google_values.items():
-        ws = wb.create_sheet(_re.sub(r"[\\/*?:\[\]]", "-", title)[:31] or "Sheet")
+        ws = wb.create_sheet(excel_title(title))
         for row in rows:
             ws.append([bad.sub("", v) if isinstance(v, str) else v for v in row])
     if not wb.worksheets:
@@ -196,8 +205,12 @@ def values_only(path, google_values):
             isinstance(c.value, (ArrayFormula, DataTableFormula)) or (isinstance(c.value, str) and c.value.startswith("="))
             for ws in wb.worksheets for row in ws.iter_rows() for c in row):
         return   # an Excel file with no formulas goes across untouched
-    for ws in wb.worksheets:
-        vals = (google_values or {}).get(ws.title, [])
+    # Google's export renames tabs Excel refuses (07/12/2026 -> 07_12_2026), so match tabs by position
+    gtitles = list(google_values or {})
+    by_pos = len(gtitles) == len(wb.worksheets)
+    for n, ws in enumerate(wb.worksheets):
+        gtitle = gtitles[n] if by_pos else ws.title
+        vals = (google_values or {}).get(gtitle, [])
         cws = cached[ws.title] if cached is not None else None
         for row in ws.iter_rows():
             for c in row:
@@ -222,6 +235,8 @@ def values_only(path, google_values):
                 for k, v in enumerate(line, start=1):
                     if v not in ("", None) and ws.cell(row=r, column=k).value is None:
                         ws.cell(row=r, column=k).value = v
+        if google_values is not None and by_pos and ws.title != excel_title(gtitle):
+            ws.title = excel_title(gtitle)
     wb.save(path)
 
 
