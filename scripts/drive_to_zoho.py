@@ -137,8 +137,8 @@ class Drive:
                 values_only(path, vals)
             except Exception:   # Google's file has characters the Excel reader rejects: values only, no formatting
                 plain_workbook(path, vals)
-        elif name.lower().endswith((".xlsx", ".xlsm")):
-            values_only(path, None)
+        elif name.lower().endswith((".xlsx", ".xlsm")) and os.path.getsize(path) <= 20 * 1024 * 1024:
+            values_only(path, None)   # bigger Excel files go across untouched (Akanksha, 10 Dec 2026: a 290 MB file stalled the copy)
         return name
 
 
