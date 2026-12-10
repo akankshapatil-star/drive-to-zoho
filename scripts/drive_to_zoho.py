@@ -371,6 +371,7 @@ def main():
 
         def copy_one(job):   # 4 files at a time (Amit, 7 Dec 2026: one at a time was too slow)
             f, where = job
+            print(f"start: {where}", flush=True)   # shows which file a slow run is on
             p = os.path.join(tmp, f"f{threading.get_ident()}")
             try:
                 name = g.download(f, p)
@@ -384,8 +385,7 @@ def main():
                 z.upload(zid, name, p)
                 with lock:
                     log.append((where, "copied", name)); stats["copied"] += 1; stats["bytes"] += size
-                    if stats["copied"] % 25 == 0:
-                        print(f"{stats['copied']} files copied, {stats['bytes'] / 1e6:,.0f} MB", flush=True)
+                    print(f"{stats['copied']} copied: {where} ({size / 1e6:,.1f} MB)", flush=True)
             except Exception as e:  # one bad file never stops the copy
                 with lock:
                     log.append((where, "not copied", str(e)[:200])); stats["not copied"] += 1
