@@ -19,6 +19,11 @@ on:
         type: choice
         options: ["true", "false"]
         default: "true"
+      keep_formulas:
+        description: "Keep formulas (true) or paste values only (false)"
+        type: choice
+        options: ["false", "true"]
+        default: "false"
 
 jobs:
   copy:
@@ -49,11 +54,13 @@ jobs:
           DRIVE_FOLDER: ${{ inputs.drive_folder }}
           ZOHO_FOLDER: ${{ inputs.zoho_folder }}
           DRY_RUN: ${{ inputs.dry_run }}
+          KEEP_FORMULAS: ${{ inputs.keep_formulas }}
         run: >
           python scripts/drive_to_zoho.py
           --drive-folder "$DRIVE_FOLDER"
           --zoho-folder "$ZOHO_FOLDER"
           --dry-run "$DRY_RUN"
+          --keep-formulas "$KEEP_FORMULAS"
 
       - name: Save the report
         if: always()
