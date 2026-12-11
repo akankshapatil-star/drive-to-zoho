@@ -40,6 +40,7 @@ EXPORT = {  # Google type -> (export mime, extension)
 SHEETS = "https://sheets.googleapis.com/v4/spreadsheets/"
 SHEET_MIME = "application/vnd.google-apps.spreadsheet"
 SIMPLE_MAX = 240 * 1024 * 1024  # bigger files go through WorkDrive's stream upload
+KEEP_FORMULAS = False  # --keep-formulas true: sheets keep their formulas (Akanksha, 11 Dec 2026)
 
 
 def clean(name: str) -> str:
@@ -131,13 +132,13 @@ class Drive:
                 fh.write(chunk)
         if mt == "application/vnd.google.colaboratory" or name.lower().endswith(".ipynb"):
             name = notebook_to_py(path, name)
-        elif mt == SHEET_MIME:
+        elif mt == SHEET_MIME and not KEEP_FORMULAS:
             vals = self.sheet_values(f["id"])
             try:
                 values_only(path, vals)
             except Exception:   # Google's file has characters the Excel reader rejects: values only, no formatting
                 plain_workbook(path, vals)
-        elif name.lower().endswith((".xlsx", ".xlsm")) and os.path.getsize(path) <= 20 * 1024 * 1024:
+        elif name.lower().endswith((".xlsx", ".xlsm")) and not KEEP_FORMULAS and os.path.getsize(path) <= 20 * 1024 * 1024:
             values_only(path, None)   # bigger Excel files go across untouched (Akanksha, 10 Dec 2026: a 290 MB file stalled the copy)
         return name
 
@@ -315,7 +316,10 @@ def main():
     ap.add_argument("--drive-folder", required=True)
     ap.add_argument("--zoho-folder", default="")
     ap.add_argument("--dry-run", default="false")
+    ap.add_argument("--keep-formulas", default="false")
     a = ap.parse_args()
+    global KEEP_FORMULAS
+    KEEP_FORMULAS = a.keep_formulas.lower() == "true"
     dry = a.dry_run.lower() == "true"
     g = Drive()
     z = None if dry else Zoho(os.environ["ZOHO_CLIENT_ID"].strip(), os.environ["ZOHO_CLIENT_SECRET"].strip(),
