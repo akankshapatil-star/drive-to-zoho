@@ -41,6 +41,7 @@ SHEETS = "https://sheets.googleapis.com/v4/spreadsheets/"
 SHEET_MIME = "application/vnd.google-apps.spreadsheet"
 SIMPLE_MAX = 240 * 1024 * 1024  # bigger files go through WorkDrive's stream upload
 KEEP_FORMULAS = False  # --keep-formulas true: sheets keep their formulas (Akanksha, 11 Dec 2026)
+SKIP = set()  # --skip "name1,name2": files or folders to leave out, by name (Akanksha, 11 Dec 2026)
 
 
 def clean(name: str) -> str:
@@ -317,8 +318,10 @@ def main():
     ap.add_argument("--zoho-folder", default="")
     ap.add_argument("--dry-run", default="false")
     ap.add_argument("--keep-formulas", default="false")
+    ap.add_argument("--skip", default="")
     a = ap.parse_args()
     global KEEP_FORMULAS
+    SKIP.update(x.strip().lower() for x in a.skip.split(",") if x.strip())
     KEEP_FORMULAS = a.keep_formulas.lower() == "true"
     dry = a.dry_run.lower() == "true"
     g = Drive()
@@ -336,6 +339,9 @@ def main():
         jobs = []
         for f in kids:
             mt, where = f["mimeType"], f"{path}/{f['name']}"
+            if f["name"].strip().lower() in SKIP:
+                log.append((where, "not copied", "left out on request")); stats["not copied"] += 1
+                continue
             try:
                 if mt == SHORTCUT:
                     tid = (f.get("shortcutDetails") or {}).get("targetId")
