@@ -24,6 +24,10 @@ on:
         type: choice
         options: ["false", "true"]
         default: "false"
+      skip:
+        description: "Names of files or folders to leave out (commas)"
+        required: false
+        default: ""
 
 jobs:
   copy:
@@ -55,12 +59,14 @@ jobs:
           ZOHO_FOLDER: ${{ inputs.zoho_folder }}
           DRY_RUN: ${{ inputs.dry_run }}
           KEEP_FORMULAS: ${{ inputs.keep_formulas }}
+          SKIP_NAMES: ${{ inputs.skip }}
         run: >
           python scripts/drive_to_zoho.py
           --drive-folder "$DRIVE_FOLDER"
           --zoho-folder "$ZOHO_FOLDER"
           --dry-run "$DRY_RUN"
           --keep-formulas "$KEEP_FORMULAS"
+          --skip "$SKIP_NAMES"
 
       - name: Save the report
         if: always()
