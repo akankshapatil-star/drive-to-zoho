@@ -376,9 +376,24 @@ def main():
         def copy_one(job):   # 4 files at a time (Amit, 7 Dec 2026: one at a time was too slow)
             f, where = job
             print(f"start: {where}", flush=True)   # shows which file a slow run is on
-            p = os.path.join(tmp, f"f{threading.get_ident()}")
+            p = os.path.join(tmp, f"f{threading.get_ident()}_{time.time_ns()}")
             try:
-                name = g.download(f, p)
+                # a file Google takes over 15 minutes on is skipped so the rest go on (Akanksha, 11 Dec 2026)
+                box = {}
+
+                def fetch():
+                    try:
+                        box["name"] = g.download(f, p)
+                    except Exception as e:  # noqa
+                        box["err"] = e
+                t = threading.Thread(target=fetch, daemon=True)
+                t.start()
+                t.join(15 * 60)
+                if t.is_alive():
+                    raise RuntimeError("Google took over 15 minutes on this file; skipped")
+                if "err" in box:
+                    raise box["err"]
+                name = box["name"]
                 with lock:
                     base, n = name, 2
                     while stem(name) in have_stems:   # two Drive files with one name in the same folder
